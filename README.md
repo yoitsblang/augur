@@ -1,0 +1,1 @@
+A phone app shell. It holds no data, no address and no key: a phone gets its pass once, in the part of a link after `#`, which browsers never send to a server. Lists and notifications arrive encrypted from the owner's own computer.
