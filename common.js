@@ -1,19 +1,12 @@
-// Shared by the page and its background worker: what the phone keeps, and sealed messages to the owner's computer.
-const STORE = "augur-keep", B = "/augur/", enc = new TextEncoder();
+// Shared by the page and its background worker: what this phone keeps. Nothing here is ever sent anywhere.
+const STORE = "augur-keep", B = "/augur/", SENDER = "BBGdPi7Df0NsJDb3sgAi-IYDDu4YnZHlId62agfHgD0C_TE5bxe-JaZ3TNgon4IjNgyj6yMYfRuXKzAfuwlihk4";        // the owner's public sender key: only messages signed with its other half are accepted
 async function keep(k, v) { const c = await caches.open(STORE); if (v === undefined) { const r = await c.match(B + "_" + k); return r ? r.json() : null; } if (v === null) return c.delete(B + "_" + k); await c.put(B + "_" + k, new Response(JSON.stringify(v))); return v; }
-const b64 = x => btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), un64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const PASS = /^(aug-[0-9a-f]{32})\.([\w-]{43})\.([\w-]{87})$/;
-async function tellPC(msg) {
-  const box = [...(await keep("out") || []), {...msg, at: Date.now()}].slice(-20), m = PASS.exec(await keep("pass") || ""); if (!m) return false; const left = [];
-  const key = await crypto.subtle.importKey("raw", un64(m[2]), "AES-GCM", false, ["encrypt"]);
-  for (const x of box) try {
-    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, enc.encode(JSON.stringify(x)))), all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
-    const r = await fetch("https://ntfy.sh/" + m[1], {method: "POST", body: b64(all)}); if (!r.ok) throw 0; } catch { left.push(x); }
-  await keep("out", left); return !left.length;
+const un64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function subscribe(reg) {                                       // the push address of this phone, as a short code for the owner's computer
+  const k = un64(SENDER); let s = await reg.pushManager.getSubscription(); const o = s && s.options && s.options.applicationServerKey; if (o && new Uint8Array(o).join() !== k.join()) { await s.unsubscribe(); s = null; }
+  if (!s) s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: k}); const j = s.toJSON(); return `AUGUR~${j.endpoint.replace("https://fcm.googleapis.com/fcm/send/", "F!").replace("https://", "")}~${j.keys.p256dh}~${j.keys.auth}~`;
 }
-async function subscribe(reg) {
-  const m = PASS.exec(await keep("pass") || ""); if (!m) throw Error("no pass"); const k = un64(m[3]); let s = await reg.pushManager.getSubscription(); const o = s && s.options && s.options.applicationServerKey;
-  if (o && new Uint8Array(o).join() !== k.join()) { await s.unsubscribe(); s = null; }
-  if (!s) s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: k});
-  let id = await keep("me"); if (!id) id = await keep("me", b64(crypto.getRandomValues(new Uint8Array(9)))); return tellPC({a: "sub", me: id, sub: s.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone});
-}
+// days, and which lines are left after "done" and "fewer like this"
+const day = s => { const [y, m, d] = s.split("-"); return new Date(+y, m - 1, +d, 12); }, iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, gap = s => Math.round((day(s) - day(iso(new Date()))) / 864e5);
+const name = s => { const g = gap(s), D = day(s); return g <= 0 ? "Today" : g === 1 ? "Tomorrow" : g < 7 ? D.toLocaleDateString("en-US", {weekday: "long"}) : D.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}); };
+async function left(L) { const gone = new Set(await keep("gone") || []), T = await keep("taste") || {}; return L.items.map(i => ({...i, s: (i.s || 1) * (T[i.g] || 1)})).filter(i => !gone.has(i.i) && i.s >= .6 && (i.k || gap(i.e || i.d) >= 0)); }

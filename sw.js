@@ -1,6 +1,6 @@
 // The part that works while the app is closed: opens each sealed message, keeps the newest list, draws the card and shows the notification.
 importScripts("common.js");
-const V = "augur-shell-1", KINDS = "day week rain snow storm sun power health money film music sky space world vote win miss news crowd you idea cards air".split(" ");
+const V = "augur-shell-2", KINDS = "day week rain snow storm sun power health money film music sky space world vote win miss news crowd you idea cards air".split(" ");
 const SHELL = ["", "app.js", "common.js", "style.css", "manifest.json", "icon-192.png", "badge.png", ...KINDS.map(k => `icons/${k}.png`)].map(x => B + x);
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => fetch(u, {cache: "no-cache"}).then(r => r.ok && c.put(u, r)).catch(() => 0))))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("augur-shell") && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
@@ -8,7 +8,8 @@ self.addEventListener("fetch", e => {                                // the kept
   const u = new URL(e.request.url); if (e.request.method !== "GET" || u.origin !== location.origin) return; const key = e.request.mode === "navigate" ? B : u.pathname; if (!SHELL.includes(key)) return;
   const net = fetch(e.request.mode === "navigate" ? B : e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(V).then(c => c.put(key, k)); } return r; }); e.waitUntil(net.catch(() => 0)); e.respondWith(caches.match(key, {cacheName: V}).then(h => h || net));
 });
-async function open_(d) { const b = new Uint8Array(d.arrayBuffer()); if (b[0] === 123) return JSON.parse(new TextDecoder().decode(b)); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).json(); }
+async function open_(d) {                                          // squeezed, but sent as text: Chrome drops a message that is not text
+  const t = d.text(); if (t[0] === "{") return JSON.parse(t); return new Response(new Blob([un64(t)]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).json(); }
 
 // ---- the card: drawn here, so nothing in it ever passes through a picture server
 const pic = async k => createImageBitmap(await (await caches.match(`${B}icons/${KINDS.includes(k) ? k : "day"}.png`) || await fetch(`${B}icons/${KINDS.includes(k) ? k : "day"}.png`)).blob());
@@ -21,21 +22,26 @@ async function card(n) {
     F(46, 700); g.fillStyle = "#fff"; g.fillText(n.head || "Today", 48, 82); const h = (H - 118) / Math.max(3, n.rows.length); let y = 112;
     for (const r of n.rows.slice(0, 4)) { const z = Math.min(88, h - 14); await tile(r[0], 48, y + (h - z) / 2, z); F(37, 500); g.fillStyle = "#fff"; const L = wrap(g, r[1], W - 48 - z - 70, h > 92 ? 2 : 1); L.forEach((l, i) => g.fillText(l, 48 + z + 28, y + h / 2 + 13 + (i - (L.length - 1) / 2) * 43)); y += h; }
   } else {                                                            // one thing: its picture, the number, what it is
-    await tile(n.ic, 48, 110, 320); const x = 416, w = W - x - 44; let y = 150; if (n.p != null) { F(150, 800); g.fillStyle = C[1]; g.fillText(n.p, x - 6, 196); F(34); g.fillStyle = "#d8cdf0"; g.fillText(n.ps || "our odds", x + g.measureText("").width, 246); y = 316; }
+    await tile(n.ic, 48, 110, 320); const x = 416, w = W - x - 44; let y = 150; if (n.p != null) { F(150, 800); g.fillStyle = C[1]; g.fillText(n.p, x - 6, 196); F(34); g.fillStyle = "#d8cdf0"; g.fillText(n.ps || "our odds", x, 246); y = 316; }
     F(n.p != null ? 44 : 54, 700); g.fillStyle = "#fff"; const z = n.p != null ? 54 : 66; wrap(g, n.big || n.t, w, n.p != null ? 4 : 5).forEach((l, i) => g.fillText(l, x, y + i * z)); }
   const b = await c.convertToBlob({type: "image/png"}); return new Promise((k, no) => { const r = new FileReader(); r.onload = () => k(r.result); r.onerror = no; r.readAsDataURL(b); });
 }
+// the morning notification is put together here, so lines you marked as done are left out
+async function morning(n, L) {
+  const I = (await left(L)).sort((a, b) => b.s - a.s), T = I.filter(i => gap(i.d) <= 0), W = I.filter(i => gap(i.d) > 0).slice(0, 4 - Math.min(2, T.length)), D = new Date(), wd = D.toLocaleDateString("en-US", {weekday: "long"}); n.rows = [...T.slice(0, 2).map(i => [i.ic, i.t]), ...W.map(i => [i.ic, `${gap(i.d) < 7 ? name(i.d) : day(i.d).toLocaleDateString("en-US", {month: "long", day: "numeric"})}: ${i.t}${i.p ? ", " + i.p : ""}`])];
+  n.t = n.t || `${wd}: ${T[0] ? T[0].t : "a quiet day"}`; n.b = n.rows.map(r => r[1]).join("\n"); n.head = D.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}); if (T[0]) n.ic = T[0].ic; n.card = 1;
+}
 async function take(d) {
-  const m = await open_(d), n = m.n; if (m.l) await keep("list", m.l); const at = Date.now(), H = await keep("past") || []; await keep("past", [{t: n.t, b: n.b, ic: n.ic, p: n.p, at, id: n.id, u: n.u}, ...H].slice(0, 30));
+  const m = await open_(d), n = m.n; if (m.l) await keep("list", m.l); if (n.day) await morning(n, m.l); const T = await keep("taste") || {}; const at = Date.now(), H = await keep("past") || []; await keep("past", [{t: n.t, b: n.b, ic: n.ic, p: n.p, at, id: n.id, u: n.u}, ...H].slice(0, 30));
   for (const w of await clients.matchAll({type: "window", includeUncontrolled: true})) w.postMessage({fresh: 1});
-  const o = {body: n.b, icon: `${B}icons/${KINDS.includes(n.ic) ? n.ic : "day"}.png`, badge: B + "badge.png", tag: n.tag || n.id, renotify: true, timestamp: at, data: {id: n.id, u: n.u, v: n.v, g: n.g}, vibrate: n.loud ? [60, 40, 60, 40, 160] : [50, 60, 90], actions: n.act || []};
+  const o = {body: n.b, icon: `${B}icons/${KINDS.includes(n.ic) ? n.ic : "day"}.png`, badge: B + "badge.png", tag: n.tag || n.id, renotify: true, timestamp: at, data: {id: n.id, u: n.u, v: n.v, g: n.g}, silent: (T[n.g] || 1) < .7 || undefined, vibrate: (T[n.g] || 1) < .7 ? undefined : n.loud ? [60, 40, 60, 40, 160] : [50, 60, 90], actions: n.act || []};
   if (n.card) try { o.image = await card(n); } catch {}
   await self.registration.showNotification(n.t, o);
 }
 self.addEventListener("push", e => { if (e.data) e.waitUntil(take(e.data).catch(() => self.registration.showNotification("Augur", {body: "A new list is here. Tap to open it.", icon: B + "icons/day.png", badge: B + "badge.png"}))); });
 self.addEventListener("notificationclick", e => {
-  const d = e.notification.data || {}; e.notification.close(); if (e.action === "less" || e.action === "done") { e.waitUntil(tellPC({a: e.action, id: d.id, g: d.g})); return; }
+  const d = e.notification.data || {}; e.notification.close(); if (e.action === "less") { e.waitUntil(keep("taste").then(T => keep("taste", {...T, [d.g]: Math.max(.1, ((T || {})[d.g] || 1) * .6)}))); return; }
   if (e.action === "link" && d.u) { e.waitUntil(clients.openWindow(d.u)); return; }
   e.waitUntil((async () => { const u = B + "?" + new URLSearchParams({v: d.v || "t", ...(d.id ? {id: d.id} : {})}); for (const w of await clients.matchAll({type: "window", includeUncontrolled: true})) if (new URL(w.url).pathname.startsWith(B)) { w.postMessage({show: d}); return w.focus(); } return clients.openWindow(u); })());
 });
-self.addEventListener("pushsubscriptionchange", e => e.waitUntil(subscribe(self.registration)));
+self.addEventListener("pushsubscriptionchange", e => e.waitUntil(subscribe(self.registration)));                   // the page notices the new code and asks for it
