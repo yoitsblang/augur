@@ -8,5 +8,5 @@ async function subscribe(reg) {                                       // the pus
 }
 // days, and which lines are left after "done" and "fewer like this"
 const day = s => { const [y, m, d] = s.split("-"); return new Date(+y, m - 1, +d, 12); }, iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, gap = s => Math.round((day(s) - day(iso(new Date()))) / 864e5);
-const name = s => { const g = gap(s), D = day(s); return g <= 0 ? "Today" : g === 1 ? "Tomorrow" : g < 7 ? D.toLocaleDateString("en-US", {weekday: "long"}) : D.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}); };
+const name = s => { const g = gap(s), D = day(s); return g <= 0 ? "Today" : g === 1 ? "Tomorrow" : g < 7 ? D.toLocaleDateString("en-US", {weekday: "long"}) : D.toLocaleDateString("en-US", g < 20 ? {weekday: "long", month: "long", day: "numeric"} : {month: "long", day: "numeric", ...(g > 200 ? {year: "numeric"} : {})}); };
 async function left(L) { const gone = new Set(await keep("gone") || []), T = await keep("taste") || {}; return L.items.map(i => ({...i, s: (i.s || 1) * (T[i.g] || 1)})).filter(i => !gone.has(i.i) && i.s >= .6 && (i.k || gap(i.e || i.d) >= 0)); }
