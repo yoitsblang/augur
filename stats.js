@@ -82,6 +82,7 @@ function review(V) {
   const more = (t, make) => { const d = el("div"), b = btn("chip", t, () => 0); p.append(opens(d, b, make)); };
   if (V.fix.length) more("What we may repair", () => add(el("div", "in"), ...V.fix.map(f => add(el("div", "off"), el("span", "", f[0]), el("em", "", f[1] === "do it" ? "proven" : `${f[2]} of 10 days`))), el("p", "note", "A repair must help on 10 days it had not seen before we use it.")));
   if (V.odd.length) more("Biggest surprises", () => add(el("div", "in"), ...V.odd.map(o => add(el("div", "off"), el("span", "", o[1]), el("em", "", "said " + o[0] + "%"), o[2] != null && el("small", "", "It was " + (Math.abs(o[2]) >= 1000 ? big(Math.round(o[2])) : o[2]) + ".")))));
+  if (V.pick) more("Stocks we like now", () => { const k = V.pick, row = (t, L) => add(el("div", "off"), el("span", "", L.join(", ")), el("em", "", t)); return add(el("div", "in"), row("beat", k.up), row("lag", k.down), el("p", "note", `Out of ${k.n} big companies: who we expect to beat the market, and who to lag it, until ${md(k.due)}. Locked ${md(k.made)}. A practice test: over many years this ranking was right only a little more often than a coin.`)); });
   more("Paper accounts", () => add(el("div", "in"), table(["Account", "Start", "Now", ""], V.acc.map(a => [a[0], usd(a[1]), usd(a[2]), (a[3] < 0 ? "−" : "+") + Math.abs(a[3]).toFixed(1) + "%"])), el("p", "note", `At the close of ${md(V.asof)}. Practice only, no real money.`))); return p;
 }
 

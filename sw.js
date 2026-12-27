@@ -1,6 +1,6 @@
 // The part that works while the app is closed: opens each sealed message, keeps the newest list, draws the card and shows the notification.
 importScripts("common.js?6");
-const V = "augur-shell-8", KINDS = "day week rain snow storm sun power health money film music sky space world vote win miss news crowd you idea cards air".split(" ");
+const V = "augur-shell-9", KINDS = "day week rain snow storm sun power health money film music sky space world vote win miss news crowd you idea cards air".split(" ");
 const SHELL = ["", "app.js", "stats.js", "common.js", "style.css", "manifest.json", "icon-192.png", "badge.png", ...["grotesk", "inter", "mono"].map(f => `fonts/${f}.woff2`), ...KINDS.map(k => `icons/${k}.png`)].map(x => B + x);
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => fetch(u, {cache: "no-cache"}).then(r => r.ok && c.put(u, r)).catch(() => 0))))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("augur-shell") && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim()).then(async () => { for (const w of await self.clients.matchAll({type: "window"})) if (new URL(w.url).pathname.startsWith(B)) w.navigate(B).catch(() => 0); })));
