@@ -1,6 +1,6 @@
 // The part that works while the app is closed: opens each sealed message, keeps the newest list, draws the card and shows the notification.
-importScripts("common.js?5");
-const V = "augur-shell-5", KINDS = "day week rain snow storm sun power health money film music sky space world vote win miss news crowd you idea cards air".split(" ");
+importScripts("common.js?6");
+const V = "augur-shell-6", KINDS = "day week rain snow storm sun power health money film music sky space world vote win miss news crowd you idea cards air".split(" ");
 const SHELL = ["", "app.js", "stats.js", "common.js", "style.css", "manifest.json", "icon-192.png", "badge.png", ...["grotesk", "inter", "mono"].map(f => `fonts/${f}.woff2`), ...KINDS.map(k => `icons/${k}.png`)].map(x => B + x);
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => fetch(u, {cache: "no-cache"}).then(r => r.ok && c.put(u, r)).catch(() => 0))))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("augur-shell") && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim()).then(async () => { for (const w of await self.clients.matchAll({type: "window"})) if (new URL(w.url).pathname.startsWith(B)) w.navigate(B).catch(() => 0); })));
@@ -32,7 +32,7 @@ async function morning(n, L) {
   n.t = n.t || `${wd}: ${T.length} numbers for ${z ? "tomorrow" : "today"}`; n.b = n.rows.map(r => r[1]).join("\n"); n.head = D.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}); if (T[0]) n.ic = T[0].ic; n.card = 1;
 }
 async function join(l) {                                             // a long list comes in several messages with the same time stamp, in any order
-  const o = await keep("list"); if (o && o.at > l.at) return o; if (o && o.at === l.at) { const have = new Set(o.items.map(i => i.i)); l = {...o, items: [...o.items, ...l.items.filter(i => !have.has(i.i))]}; } await keep("list", l); return l;
+  const o = await keep("list"); if (o && o.at > l.at) return o; if (o && o.at === l.at) { const have = new Set(o.items.map(i => i.i)); l = {...o, ...l, items: [...o.items, ...l.items.filter(i => !have.has(i.i))]}; } await keep("list", l); return l;
 }
 async function take(d) {
   const m = await open_(d), n = m.n, L = m.l ? await join(m.l) : null; if (m.s) await stash(m.s);
