@@ -7,9 +7,9 @@ const numb = (c, v) => { if (v == null) return ""; const u = c.u || "", r = Math
 let D = null, dirty = true;                                          // all that has arrived, put together once
 async function load() {
   if (D && !dirty) return D; dirty = false; const [m, k, n, x, f, c, e] = await Promise.all([...["m", "k", "n", "x", "f"].map(k => keep("s_" + k)), rows("c"), rows("e")]), flat = o => o ? Object.keys(o.p).sort((a, b) => a - b).flatMap(j => o.p[j]) : [];
-  const M = flat(m)[0], W = (flat(m)[1] || {}).trust || []; if (!M) return D = null; const K = Object.fromEntries(flat(k).map(r => [r[0], r])), gone = new Set(M.gone || []);
+  const M = flat(m)[0], W = (flat(m)[1] || {}).trust || [], V = (flat(m)[2] || {}).review; if (!M) return D = null; const K = Object.fromEntries(flat(k).map(r => [r[0], r])), gone = new Set(M.gone || []);
   const C = c.map(r => r[1]).filter(r => !gone.has(r.id)).map(r => { const q = K[r.id], y = {...r, cr: q && q[1], cn: q && q[2]}; y.z = norm([r.t, r.q, r.w, r.a, ...(r.e ? [r.e.w, r.e.y, r.e.n] : []), ...(r.l || []).flatMap(l => [l.t, ...l.o.map(o => o[0])])].filter(Boolean).join(" ")); return y; });
-  const E = e.map(r => r[1]).filter(r => !gone.has(r[0])); return D = {M, W, C, S: E.filter(r => r.length > 6), O: E.filter(r => r.length === 6), N: flat(n), X: flat(x), F: flat(f)};
+  const E = e.map(r => r[1]).filter(r => !gone.has(r[0])); return D = {M, W, V, C, S: E.filter(r => r.length > 6), O: E.filter(r => r.length === 6), N: flat(n), X: flat(x), F: flat(f)};
 }
 const world = c => c.cr ? c.cr[0] : c.c, gapp = c => world(c) == null || c.p == null ? -1 : Math.abs(c.p - world(c)), soon = d => { const n = gap(d); return n < 0 ? "answer due" : n === 0 ? "today" : n === 1 ? "tomorrow" : n < 60 ? `in ${n} days` : "by " + md(d); };
 const wide = (t, c, v) => { const i = el(t, c), b = el("b"); b.style.width = Math.max(1, v * 100) + "%"; i.append(b); return i; }, link = (t, u) => { const a = el("a", "", t); if (/^https:\/\//.test(u || "")) { a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; } return a; }, dot = s => /[.!?…]$/.test(s) ? s : s + ".";
@@ -76,8 +76,18 @@ function trust(W) {
     add(p, el("div", "k", FIT[k][0]), el("p", "", FIT[k][1]), t, note); }); return p;
 }
 
+// the weekly review: what went right, what to repair, what surprised us, the paper accounts
+function review(V) {
+  const usd = x => "$" + big(Math.round(x)), u = el("ul", "says"), p = panel("Weekly review", `Week to ${md(V.to)}. A new one comes every Sunday morning.`); V.lines.forEach(t => u.append(el("li", "", t))); add(p, u);
+  const more = (t, make) => { const d = el("div"), b = btn("chip", t, () => 0); p.append(opens(d, b, make)); };
+  if (V.fix.length) more("What we may repair", () => add(el("div", "in"), ...V.fix.map(f => add(el("div", "off"), el("span", "", f[0]), el("em", "", f[1] === "do it" ? "proven" : `${f[2]} of 10 days`))), el("p", "note", "A repair must help on 10 days it had not seen before we use it.")));
+  if (V.odd.length) more("Biggest surprises", () => add(el("div", "in"), ...V.odd.map(o => add(el("div", "off"), el("span", "", o[1]), el("em", "", "said " + o[0] + "%"), o[2] != null && el("small", "", "It was " + (Math.abs(o[2]) >= 1000 ? big(Math.round(o[2])) : o[2]) + ".")))));
+  more("Paper accounts", () => add(el("div", "in"), table(["Account", "Start", "Now", ""], V.acc.map(a => [a[0], usd(a[1]), usd(a[2]), (a[3] < 0 ? "−" : "+") + Math.abs(a[3]).toFixed(1) + "%"])), el("p", "note", `At the close of ${md(V.asof)}. Practice only, no real money.`))); return p;
+}
+
 function pRes(b) {
-  const {M, S, O, W} = D, P = x => Math.round(x * 100) + "%"; let F; add(b, add(el("div", "tiles"), tile(P(M.hits / M.n), `came true (${big(M.hits)} of ${big(M.n)})`), tile(P(M.exp / M.n), "is what we said we'd get"), tile(big(M.open), "still open")), btn("chip", "See every call", () => $("resfind").scrollIntoView({behavior: "smooth"})), el("p", "info", ""));
+  const {M, S, O, W, V: Rv} = D, P = x => Math.round(x * 100) + "%"; let F; add(b, add(el("div", "tiles"), tile(P(M.hits / M.n), `came true (${big(M.hits)} of ${big(M.n)})`), tile(P(M.exp / M.n), "is what we said we'd get"), tile(big(M.open), "still open")), btn("chip", "See every call", () => $("resfind").scrollIntoView({behavior: "smooth"})), el("p", "info", ""));
+  if (Rv) b.append(review(Rv));
   if (M.days.length) { const L = M.days.slice(-10), top = Math.max(...L.map(d => d[1])), g = el("div", "days"); L.forEach(d => { const x = btn("", "", () => { ST.res.v = "done"; ST.res.s = "new"; ST.res.d = d[0]; ST.res.n = 30; draw_("res"); $("resfind").scrollIntoView(); }), m = el("i", "s3"), r = el("i", "s2"); x.append(P(d[2] / d[1])); m.style.height = (d[1] - d[2]) / top * 95 + "px"; r.style.height = d[2] / top * 95 + "px"; x.setAttribute("aria-label", `${md(d[0])}: ${d[2]} right, ${d[1] - d[2]} missed`); add(x, m, r, el("span", "", String(+d[0].slice(8)))); g.append(x); }); b.append(panel("Day by day", `${md(M.days.slice(-10)[0][0])} to ${md(M.days.at(-1)[0])}. Tap a day to see its calls.`, add(el("div", "lg"), add(el("span"), el("i", "s2"), "Right"), add(el("span"), el("i", "s3"), "Missed")), g)); }
   const g = el("div", "cal"); M.cal.forEach(([n, s, r]) => { const w = el("div"); [["s1", s], ["s2", r]].forEach(([k, v]) => { const i = el("i", k); i.style.width = v * 100 + "%"; w.append(i); }); const m = el("em"); add(m, P(s), el("br"), P(r)); add(g, el("span", "", big(n) + " calls"), w, m); }); b.append(panel("Does 80% mean 80%?", "Calls grouped by how sure we said we were. The two bars should match.", add(el("div", "lg"), add(el("span"), el("i", "s1"), "We said"), add(el("span"), el("i", "s2"), "Came true")), g));
   if (W.length) b.append(trust(W));
