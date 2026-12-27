@@ -1,16 +1,29 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.weather.gov; base-uri 'none'; form-action 'none'">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0718"><title>Augur</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.weather.gov; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#02040a"><title>Augur</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css"></head>
 <body>
 <section id="setup" hidden><img id="orb" src="icon-512.png" alt=""><h1 id="sh"></h1><p id="sp"></p><button id="sb" class="big" hidden></button><button id="s2" class="plain" hidden></button><textarea id="code" readonly hidden aria-label="Your code"></textarea></section>
-<main id="app" hidden>
+<div id="app" hidden>
+<main id="v-now">
 <header><div><p id="date"></p><h1 id="head"></h1></div><img id="hero" alt=""></header>
-<nav role="tablist"><button role="tab" data-v="t">Today</button><button role="tab" data-v="m">Tomorrow</button><button role="tab" data-v="w">This week</button><button role="tab" data-v="n">Two weeks</button><button role="tab" data-v="o">Month</button><button role="tab" data-v="y">Later</button></nav>
+<nav id="when" role="tablist"><button role="tab" data-v="t">Today</button><button role="tab" data-v="m">Tomorrow</button><button role="tab" data-v="w">This week</button><button role="tab" data-v="n">Two weeks</button><button role="tab" data-v="o">Month</button><button role="tab" data-v="y">Later</button></nav>
 <div id="ask" hidden><span>Turn on notifications to get your numbers each morning.</span><button id="askb">Turn on</button></div>
+<button id="strip" hidden></button>
 <div id="list" role="tabpanel"></div>
 <section id="pastbox" hidden><h2>Lately on your phone</h2><div id="past"></div></section>
 <footer><p id="foot"></p></footer>
 </main>
-<script src="common.js"></script><script src="app.js"></script></body></html>
+<main id="v-all" class="page" hidden><h1>Predictions</h1><div id="allbody"></div></main>
+<main id="v-res" class="page" hidden><h1>Results</h1><div id="resbody"></div></main>
+<main id="v-exp" class="page" hidden><h1>Against the experts</h1><div id="expbody"></div></main>
+<main id="v-fnd" class="page" hidden><h1>Found</h1><div id="fndbody"></div></main>
+<nav id="parts" aria-label="Parts of the app">
+<button data-p="now"><svg viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg>Now</button>
+<button data-p="all"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg>Predictions</button>
+<button data-p="res"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V5M17 16v-8"/></svg>Results</button>
+<button data-p="exp"><svg viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6h6zM19 8l-3 6h6z"/></svg>Experts</button>
+<button data-p="fnd"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>Found</button>
+</nav></div>
+<script src="common.js"></script><script src="stats.js"></script><script src="app.js"></script></body></html>

@@ -20,6 +20,13 @@ async function steps() {
 }
 function copy_(copy) { step("Waiting for your first list", "Did you send your code to Claude in the Augur chat? If not, copy it again.", "Copy my code", copy); $("code").hidden = false; }
 
+// ---- the five parts at the bottom
+let part = "now";
+function go(p) { part = p; for (const b of document.querySelectorAll("#parts button")) { const on = b.dataset.p === p; if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); $("v-" + b.dataset.p).hidden = !on; } if (p !== "now") return draw_(p); strip(); }
+for (const b of document.querySelectorAll("#parts button")) b.onclick = () => { go(b.dataset.p); scrollTo(0, 0); };
+$("strip").onclick = () => { go("res"); scrollTo(0, 0); };
+let settle; function arrived() { dirty = true; clearTimeout(settle); settle = setTimeout(() => { if ($("app").hidden) return; if (part === "now") strip(); else if (scrollY < 80 && !document.querySelector(".tp[aria-expanded=true]")) draw_(part); }, 1500); }     // while somebody reads, the page does not jump
+
 // ---- the list
 const TAB = {t: g => g <= 0, m: g => g === 1, w: g => g >= 2 && g <= 7, n: g => g >= 8 && g <= 15, o: g => g >= 16 && g <= 38, y: g => g > 38};
 function item(i, rank, when) {
@@ -31,12 +38,12 @@ function item(i, rank, when) {
 async function draw() {
   L = await keep("list"); if (!L) return steps(); $("setup").hidden = true; $("app").hidden = false; const now = new Date();
   $("date").textContent = now.toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"}); const I = (await left(L)).sort((a, b) => b.s - a.s), T = I.filter(i => TAB.t(gap(i.d))); const top = I.find(i => TAB[view](gap(i.d))); $("head").textContent = top ? said(top) : "A quiet day"; const wx = view === "t" && T.find(i => i.i.startsWith("wx-")); $("hero").src = `icons/${wx ? wx.ic : top ? top.ic : "day"}.png`;
-  for (const b of document.querySelectorAll("nav button")) { const on = b.dataset.v === view; b.setAttribute("aria-selected", on); if (on) b.parentElement.scrollTo({left: b.offsetLeft - 60, behavior: "smooth"}); b.onclick = () => { view = b.dataset.v; scrollTo(0, 0); draw(); }; }
+  for (const b of document.querySelectorAll("#when button")) { const on = b.dataset.v === view; b.setAttribute("aria-selected", on); if (on) b.parentElement.scrollTo({left: b.offsetLeft - 60, behavior: "smooth"}); b.onclick = () => { view = b.dataset.v; scrollTo(0, 0); draw(); }; }
   const S = I.filter(i => TAB[view](gap(i.d))), box = $("list"); box.replaceChildren(); S.forEach((i, k) => box.append(...item(i, k + 1, "tm".includes(view) ? "" : name(i.d))));
   if (view === "m" && S.length < 9) box.append(el("p", "none", "More of tomorrow comes this evening, when its numbers are locked."));
   if (view === "t") box.append(...await here()); if (!S.length) box.prepend(el("p", "none", view === "t" ? "Today's numbers come with the next list." : "Nothing here yet. It fills with the next list."));
   const P = (await keep("past") || []).filter(p => p.t !== "Augur has new numbers").slice(0, 6); $("pastbox").hidden = view !== "t" || !P.length; $("past").replaceChildren(...P.map(p => { const r = el("div", "it"), im = el("img"); im.src = `icons/${p.ic || "day"}.png`; im.alt = ""; const h = (Date.now() - p.at) / 36e5; r.append(im, el("b", "", p.t), el("time", "", h < 1 ? "just now" : h < 24 ? Math.round(h) + " h ago" : new Date(p.at).toLocaleDateString("en-US", {weekday: "short"})), el("span", "b", p.b.split("\n")[0])); return r; }));
-  const f = $("foot"), late = Math.max(0, (L.n || 0) - L.items.length); f.replaceChildren(`${I.length} numbers, the most important first.${late ? ` ${late} more are on their way.` : ""} Made ${new Date(L.at).toLocaleString("en-US", {weekday: "long", hour: "numeric", minute: "2-digit"})}. `); if (L.site) { const a = el("a", "", "All predictions"); a.href = L.site; a.target = "_blank"; a.rel = "noopener"; f.append(a); }
+  const f = $("foot"), late = Math.max(0, (L.n || 0) - L.items.length); f.replaceChildren(`${I.length} numbers, the most important first.${late ? ` ${late} more are on their way.` : ""} Made ${new Date(L.at).toLocaleString("en-US", {weekday: "long", hour: "numeric", minute: "2-digit"})}. `); strip();
   $("ask").hidden = !can || Notification.permission !== "default"; $("askb").onclick = async () => { await Notification.requestPermission(); if (Notification.permission === "granted") await subscribe(await navigator.serviceWorker.ready); draw(); };
   if (want) { const b = document.querySelector(`.it[data-id="${CSS.escape(want)}"]`); want = ""; if (b) { b.click(); b.scrollIntoView({block: "center"}); } }
 }
@@ -49,10 +56,10 @@ async function here() {
   } catch (e) { fill("No weather for where you are", e && e.code === 1 ? "The phone doesn't share its place with this app." : "Tap to try again."); } };
   b.onclick = look; if (on) look(); else fill("Away from home?", "Tap for the weather where you are."); return [b];
 }
-if (can) navigator.serviceWorker.addEventListener("message", e => { const m = e.data || {}; if (m.show) { view = m.show.v || "t"; want = m.show.id || ""; } if (m.fresh || m.show) draw(); });
+if (can) navigator.serviceWorker.addEventListener("message", e => { const m = e.data || {}; if (m.show) { view = m.show.v || "t"; want = m.show.id || ""; } if (m.show) go("now"); if (m.stats) arrived(); if (m.fresh || m.show) draw(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) keep("list").then(x => x && draw()); });
 (async () => {
   if (location.hash || location.search) history.replaceState(null, "", location.pathname); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => 0);
-  await draw(); if (!L || !can || Notification.permission !== "granted" || !await REG) return;       // the phone's push address can change on its own: then the code has to be sent once more
+  go("now"); await draw(); if (!L || !can || Notification.permission !== "granted" || !await REG) return;       // the phone's push address can change on its own: then the code has to be sent once more
   const c = await subscribe(await navigator.serviceWorker.ready).catch(() => null), old = await keep("code"); if (c && c !== old) { const a = $("ask"); a.hidden = false; a.firstElementChild.textContent = "This phone got a new code. Copy it and send it to Claude, or the lists stop."; $("askb").textContent = "Copy"; $("askb").onclick = async () => { await navigator.clipboard.writeText(c); await keep("code", c); a.hidden = true; }; }
 })();
